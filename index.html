@@ -1,0 +1,208 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>REWIND 90'S PARTY - Ticket Scanner</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f4f4;
+      margin: 0;
+      padding: 20px;
+      color: #171717;
+    }
+    .container {
+      max-width: 480px;
+      margin: 25px auto;
+      background: white;
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 3px 15px #00000015;
+    }
+    h2 { text-align: center; }
+    p { text-align: center; color: #555; }
+    input, button {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 14px;
+      margin-top: 12px;
+      border-radius: 7px;
+      font-size: 16px;
+    }
+    input { border: 1px solid #ccc; }
+    button {
+      border: none;
+      background: #111;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:disabled { background: #888; }
+    #reader { margin-top: 20px; }
+    #result {
+      margin-top: 18px;
+      padding: 14px;
+      border-radius: 7px;
+      text-align: center;
+      font-weight: bold;
+      display: none;
+      white-space: pre-wrap;
+    }
+    .success { background: #d8f5df; color: #12652b; }
+    .error { background: #ffe0e0; color: #a00000; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>REWIND 90'S PARTY</h2>
+    <p>Official Ticket Verification</p>
+
+    <input id="staffName" type="text"
+      placeholder="Staff name" value="Entrance Staff">
+
+    <input id="scannerPin" type="password"
+      placeholder="Enter scanner PIN"
+      inputmode="numeric" maxlength="6">
+
+    <button id="startButton" onclick="startScanner()">
+      Start Scanner
+    </button>
+
+    <div id="reader"></div>
+    <div id="result"></div>
+  </div>
+
+  <script>
+    const API_URL = "rewind-90s-api.isahkamarudeen2020.workers.dev";
+
+    let scanner = null;
+    let isProcessing = false;
+
+    function showResult(message, success) {
+      const box = document.getElementById("result");
+      box.style.display = "block";
+      box.className = success ? "success" : "error";
+      box.textContent = message;
+    }
+
+    async function callAPI(data) {
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+
+      const text = await response.text();
+
+      try {
+        return JSON.parse(text);
+      } catch {
+        throw new Error("The server returned an unexpected response.");
+      }
+    }
+
+    async function startScanner() {
+      const pin = document.getElementById("scannerPin").value.trim();
+      const staff = document.getElementById("staffName").value.trim();
+      const button = document.getElementById("startButton");
+
+      if (!API_URL.startsWith("https://")) {
+        showResult("Please enter your Cloudflare Worker URL in the code.", false);
+        return;
+      }
+
+      if (!/^\d{6}$/.test(pin)) {
+        showResult("Enter your six-digit scanner PIN.", false);
+        return;
+      }
+
+      if (!staff) {
+        showResult("Enter the staff name.", false);
+        return;
+      }
+
+      button.disabled = true;
+      showResult("Verifying scanner PIN...", true);
+
+      try {
+        const result = await callAPI({
+          action: "verifyPin",
+          scannerPin: pin
+        });
+
+        if (!result.success) {
+          throw new Error(result.message || "Incorrect scanner PIN.");
+        }
+
+        showResult("PIN verified. Opening camera...", true);
+
+        if (scanner) {
+          await scanner.clear();
+          scanner = null;
+        }
+
+        document.getElementById("reader").innerHTML = "";
+        scanner = new Html5QrcodeScanner("reader", {
+          fps: 10,
+          qrbox: { width: 250, height: 250 }
+        });
+
+        scanner.render(
+          (decodedText) => onScanSuccess(decodedText, pin, staff),
+          () => {}
+        );
+
+      } catch (error) {
+        showResult(error.message || "Could not connect to the server.", false);
+        button.disabled = false;
+      }
+    }
+
+    async function onScanSuccess(qrToken, pin, staff) {
+      if (isProcessing) return;
+      isProcessing = true;
+
+      showResult("Checking ticket...", true);
+
+      try {
+        const result = await callAPI({
+          action: "scanTicket",
+          qrToken: qrToken,
+          scannedBy: staff,
+          scannerPin: pin
+        });
+
+        if (result.success) {
+          showResult(
+            "ENTRY APPROVED\nGuest: " + (result.guestName || "Verified") +
+            "\n" + (result.message || "Ticket accepted."),
+            true
+          );
+        } else {
+          showResult(
+            "ENTRY REJECTED\n" + (result.message || "Ticket not valid."),
+            false
+          );
+        }
+
+      } catch (error) {
+        showResult(error.message || "Could not verify ticket.", false);
+      }
+
+      try {
+        if (scanner) {
+          await scanner.clear();
+          scanner = null;
+        }
+      } catch (error) {}
+
+      isProcessing = false;
+      document.getElementById("startButton").disabled = false;
+      document.getElementById("startButton").textContent = "Scan Next Ticket";
+    }
+  </script>
+</body>
+</html>
