@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payment Management | REWIND 90'S PARTY</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: #080808;
+      color: #fff;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 15px;
+      margin-bottom: 30px;
+    }
+
+    h1 {
+      color: #d6a84b;
+      margin: 0;
+      font-size: 25px;
+    }
+
+    .subtitle {
+      color: #aaa;
+      margin-top: 8px;
+      font-size: 14px;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 5px;
+      padding: 11px 16px;
+      font-weight: bold;
+    }
+
+    .refresh {
+      background: #d6a84b;
+      color: #000;
+    }
+
+    .back {
+      background: #222;
+      color: white;
+      margin-right: 8px;
+    }
+
+    .message {
+      padding: 13px;
+      background: #181818;
+      border: 1px solid #333;
+      border-radius: 6px;
+      color: #ccc;
+      margin-bottom: 20px;
+      display: none;
+    }
+
+    .payment-card {
+      background: #151515;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+
+    .payment-card h3 {
+      color: #d6a84b;
+      margin-top: 0;
+    }
+
+    .details {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin: 15px 0;
+    }
+
+    .detail {
+      background: #202020;
+      padding: 12px;
+      border-radius: 5px;
+      overflow-wrap: anywhere;
+    }
+
+    .detail small {
+      display: block;
+      color: #999;
+      margin-bottom: 6px;
+    }
+
+    .detail strong {
+      font-size: 14px;
+    }
+
+    .status {
+      display: inline-block;
+      padding: 6px 10px;
+      background: #443819;
+      color: #f0c96c;
+      border-radius: 20px;
+      font-size: 12px;
+      margin-bottom: 12px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 15px;
+    }
+
+    .approve {
+      background: #1c7b46;
+      color: white;
+    }
+
+    .reject {
+      background: #a52c2c;
+      color: white;
+    }
+
+    .reason {
+      width: 100%;
+      padding: 12px;
+      background: #222;
+      color: white;
+      border: 1px solid #444;
+      border-radius: 5px;
+      margin-top: 12px;
+      resize: vertical;
+    }
+
+    .empty {
+      text-align: center;
+      color: #aaa;
+      padding: 40px 15px;
+      background: #151515;
+      border-radius: 8px;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: 14px;
+      }
+
+      h1 {
+        font-size: 21px;
+      }
+
+      .payment-card {
+        padding: 15px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+
+    <header>
+      <div>
+        <h1>Payment Management</h1>
+        <div class="subtitle">REWIND 90'S PARTY — Admin Panel</div>
+      </div>
+
+      <div>
+        <button class="back" onclick="goBack()">Dashboard</button>
+        <button class="refresh" onclick="loadPayments()">Refresh</button>
+      </div>
+    </header>
+
+    <div id="message" class="message"></div>
+
+    <div id="paymentList"></div>
+
+  </div>
+
+  <script>
+    const API_URL =
+      "https://rewind-90s-api.isahkamarudeen2020.workers.dev/";
+
+    const token = sessionStorage.getItem("adminToken");
+
+    const paymentList = document.getElementById("paymentList");
+    const message = document.getElementById("message");
+
+    if (!token) {
+      window.location.href = "admin.html";
+    }
+
+    function showMessage(text) {
+      message.textContent = text;
+      message.style.display = "block";
+    }
+
+    function hideMessage() {
+      message.style.display = "none";
+    }
+
+    function goBack() {
+      window.location.href = "dashboard.html";
+    }
+
+    function escapeHTML(value) {
+      return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[char]);
+    }
+
+    function formatDate(value) {
+      if (!value) return "Not available";
+
+      const date = new Date(value);
+
+      if (isNaN(date.getTime())) return "Not available";
+
+      return date.toLocaleString();
+    }
+
+    async function loadPayments() {
+      hideMessage();
+      paymentList.innerHTML =
+        '<div class="empty">Loading payment records...</div>';
+
+      try {
+        const response = await fetch(API_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            action: "getAdminPayments",
+            token: token
+          })
+        });
+
+        const result = await response.json();
+
+        if (!result.success) {
+          throw new Error(result.message || "Unable to load payments.");
+        }
+
+        const payments = result.payments || [];
+
+        if (payments.length === 0) {
+          paymentList.innerHTML =
+            '<div class="empty">No payment records found.</div>';
+          return;
+        }
+
+        paymentList.innerHTML = "";
+
+        payments.forEach(payment => {
+          const card = document.createElement("div");
+          card.className = "payment-card";
+
+          const status = String(payment.verification_status || "");
+
+          let actionHTML = "";
+
+          if (status.toLowerCase() === "pending") {
+            actionHTML = `
+              <textarea
+                class="reason"
+                id="reason-${escapeHTML(payment.payment_id)}"
+                rows="2"
+                placeholder="Reason for rejection (required only when rejecting)"
+              ></textarea>
+
+              <div class="actions">
+                <button class="approve"
+                  onclick="reviewPayment('${escapeHTML(payment.payment_id)}', 'Approved')">
+                  Approve Payment
+                </button>
+
+                <button class="reject"
+                  onclick="reviewPayment('${escapeHTML(payment.payment_id)}', 'Rejected')">
+                  Reject Payment
+                </button>
+              </div>
+            `;
+          }
+
+          card.innerHTML = `
+            <h3>${escapeHTML(payment.guest_name)}</h3>
+
+            <span class="status">${escapeHTML(status)}</span>
+
+            <div class="details">
+
+              <div class="detail">
+                <small>Email</small>
+                <strong>${escapeHTML(payment.guest_email)}</strong>
+              </div>
+
+              <div class="detail">
+                <small>Amount</small>
+                <strong>₦${Number(payment.amount).toLocaleString("en-NG")}</strong>
+              </div>
+
+              <div class="detail">
+                <small>Payment Reference</small>
+                <strong>${escapeHTML(payment.payment_reference)}</strong>
+              </div>
+
+              <div class="detail">
+                <small>Registration ID</small>
+                <strong>${escapeHTML(payment.registration_id)}</strong>
+              </div>
+
+              <div class="detail">
+                <small>Payment ID</small>
+                <strong>${escapeHTML(payment.payment_id)}</strong>
+              </div>
+
+              <div class="detail">
+                <small>Submission Date</small>
+                <strong>${escapeHTML(formatDate(payment.submission_date))}</strong>
+              </div>
+
+              <div class="detail">
+                <small>Payment Proof</small>
+                <strong>${escapeHTML(payment.payment_proof || "Not provided")}</strong>
+              </div>
+
+              <div class="detail">
+                <small>Reviewed By</small>
+                <strong>${escapeHTML(payment.verified_by || "Not reviewed")}</strong>
+              </div>
+
+              <div class="detail">
+                <small>Rejection Reason</small>
+                <strong>${escapeHTML(payment.rejection_reason || "None")}</strong>
+              </div>
+
+            </div>
+
+            ${actionHTML}
+          `;
+
+          paymentList.appendChild(card);
+        });
+
+      } catch (error) {
+        paymentList.innerHTML = "";
+        showMessage(error.message);
+      }
+    }
+
+    async function reviewPayment(paymentId, decision) {
+      let rejectionReason = "";
+
+      if (decision === "Rejected") {
+        const field = document.getElementById("reason-" + paymentId);
+        rejectionReason = field ? field.value.trim() : "";
+
+        if (!rejectionReason) {
+          alert("Enter a reason for rejecting this payment.");
+          return;
+        }
+      }
+
+      const confirmation = confirm(
+        "Are you sure you want to " +
+        decision.toLowerCase() +
+        " this payment?"
+      );
+
+      if (!confirmation) return;
+
+      try {
+        const response = await fetch(API_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            action: "verifyPayment",
+            token: token,
+            payment_id: paymentId,
+            decision: decision,
+            rejection_reason: rejectionReason
+          })
+        });
+
+        const result = await response.json();
+
+        if (!result.success) {
+          throw new Error(result.message || "Payment review failed.");
+        }
+
+        alert(
+          "Payment successfully " +
+          decision.toLowerCase() +
+          "."
+        );
+
+        loadPayments();
+
+      } catch (error) {
+        alert(error.message);
+      }
+    }
+
+    loadPayments();
+  </script>
+
+</body>
+</html>
