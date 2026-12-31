@@ -73,6 +73,20 @@
       color: #d6a84b;
     }
 
+    .navigation-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 20px 0;
+    }
+
+    .payment-button {
+      background: #d6a84b;
+      color: #111;
+      padding: 12px 20px;
+      font-size: 14px;
+    }
+
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -132,6 +146,10 @@
       h1 {
         font-size: 15px;
       }
+
+      .navigation-actions button {
+        width: 100%;
+      }
     }
   </style>
 </head>
@@ -153,6 +171,17 @@
       </h2>
 
       <p class="muted" id="adminRole"></p>
+
+      <div class="navigation-actions">
+
+        <button
+          type="button"
+          class="payment-button"
+          onclick="window.location.href='payments.html'">
+          Payment Management
+        </button>
+
+      </div>
 
       <hr>
 
