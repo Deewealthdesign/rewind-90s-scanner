@@ -278,7 +278,6 @@
         return '<span class="no-receipt">No receipt uploaded</span>';
       }
 
-      // Only allow Google Drive file-view links.
       let parsedUrl;
 
       try {
@@ -322,9 +321,7 @@
           },
           body: JSON.stringify({
             action: "getAdminPayments",
-            data: {
-              token: token
-            }
+            token: token
           })
         });
 
@@ -356,19 +353,16 @@
             actionHTML = `
               <textarea
                 class="reason"
-                id="reason-${escapeHTML(payment.payment_id)}"
                 rows="2"
                 placeholder="Reason for rejection (required only when rejecting)"
               ></textarea>
 
               <div class="actions">
-                <button class="approve"
-                  onclick="reviewPayment('${escapeHTML(payment.payment_id)}', 'Approved')">
+                <button class="approve">
                   Approve Payment
                 </button>
 
-                <button class="reject"
-                  onclick="reviewPayment('${escapeHTML(payment.payment_id)}', 'Rejected')">
+                <button class="reject">
                   Reject Payment
                 </button>
               </div>
@@ -437,6 +431,24 @@
             ${actionHTML}
           `;
 
+          if (status.toLowerCase() === "pending") {
+            const approveButton = card.querySelector(".approve");
+            const rejectButton = card.querySelector(".reject");
+            const reasonField = card.querySelector(".reason");
+
+            approveButton.addEventListener("click", () => {
+              reviewPayment(payment.payment_id, "Approved");
+            });
+
+            rejectButton.addEventListener("click", () => {
+              reviewPayment(
+                payment.payment_id,
+                "Rejected",
+                reasonField.value
+              );
+            });
+          }
+
           paymentList.appendChild(card);
         });
 
@@ -446,12 +458,11 @@
       }
     }
 
-    async function reviewPayment(paymentId, decision) {
+    async function reviewPayment(paymentId, decision, reason = "") {
       let rejectionReason = "";
 
       if (decision === "Rejected") {
-        const field = document.getElementById("reason-" + paymentId);
-        rejectionReason = field ? field.value.trim() : "";
+        rejectionReason = String(reason).trim();
 
         if (!rejectionReason) {
           alert("Enter a reason for rejecting this payment.");
