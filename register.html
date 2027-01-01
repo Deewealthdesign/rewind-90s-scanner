@@ -7,9 +7,7 @@
   <title>REWIND 90'S PARTY | Registration</title>
 
   <style>
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -48,18 +46,14 @@
       font-size: 14px;
     }
 
-    .content {
-      padding: 28px 24px;
-    }
+    .content { padding: 28px 24px; }
 
     .content h2 {
       margin-top: 0;
       font-size: 21px;
     }
 
-    .field {
-      margin-bottom: 20px;
-    }
+    .field { margin-bottom: 20px; }
 
     label {
       display: block;
@@ -77,6 +71,11 @@
       font-family: Arial, sans-serif;
     }
 
+    input[type="file"] {
+      padding: 11px;
+      font-size: 14px;
+    }
+
     textarea {
       resize: vertical;
       min-height: 85px;
@@ -89,9 +88,7 @@
       margin: 22px 0;
     }
 
-    .price strong {
-      font-size: 23px;
-    }
+    .price strong { font-size: 23px; }
 
     .payment-box p {
       margin: 12px 0;
@@ -101,6 +98,13 @@
     .payment-box strong {
       display: inline-block;
       margin-bottom: 4px;
+    }
+
+    .upload-note {
+      font-size: 12px;
+      color: #666;
+      line-height: 1.5;
+      margin-top: 7px;
     }
 
     button {
@@ -174,22 +178,14 @@
 
         <div class="field">
           <label for="full_name">Full Name</label>
-          <input
-            type="text"
-            id="full_name"
-            required
-            placeholder="Enter your full name"
-          >
+          <input type="text" id="full_name" required
+            placeholder="Enter your full name">
         </div>
 
         <div class="field">
           <label for="email">Email Address</label>
-          <input
-            type="email"
-            id="email"
-            required
-            placeholder="Enter your email address"
-          >
+          <input type="email" id="email" required
+            placeholder="Enter your email address">
         </div>
 
         <div class="price">
@@ -244,22 +240,31 @@
             <label for="payment_reference">
               Payment Reference
             </label>
+            <input type="text" id="payment_reference" required
+              placeholder="Enter your transfer reference">
+          </div>
+
+          <div class="field">
+            <label for="receipt_file">
+              Upload Payment Receipt
+            </label>
             <input
-              type="text"
-              id="payment_reference"
+              type="file"
+              id="receipt_file"
+              accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
               required
-              placeholder="Enter your transfer reference"
             >
+            <p class="upload-note">
+              Accepted formats: JPG, PNG or PDF. Maximum file size: 3MB.
+            </p>
           </div>
 
           <div class="field">
             <label for="payment_proof">
-              Payment Proof (Optional)
+              Additional Payment Note (Optional)
             </label>
-            <textarea
-              id="payment_proof"
-              placeholder="You may enter a payment note or proof reference."
-            ></textarea>
+            <textarea id="payment_proof"
+              placeholder="Enter any additional payment information."></textarea>
           </div>
 
           <button type="submit" id="paymentButton">
@@ -296,14 +301,9 @@
     const paymentButton =
       document.getElementById("paymentButton");
 
-    const message =
-      document.getElementById("message");
-
-    const paymentMessage =
-      document.getElementById("paymentMessage");
-
-    const paymentSection =
-      document.getElementById("paymentSection");
+    const message = document.getElementById("message");
+    const paymentMessage = document.getElementById("paymentMessage");
+    const paymentSection = document.getElementById("paymentSection");
 
     let currentRegistrationId = "";
     let currentTicketPrice = 0;
@@ -320,9 +320,7 @@
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(
-          result.message || "Request failed."
-        );
+        throw new Error(result.message || "Request failed.");
       }
 
       return result;
@@ -333,158 +331,197 @@
       element.textContent = text;
     }
 
-    registrationForm.addEventListener(
-      "submit",
-      async function(event) {
+    function readReceipt(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
 
-        event.preventDefault();
+        reader.onload = function() {
+          const result = String(reader.result || "");
+          const base64 = result.split(",")[1];
 
-        submitButton.disabled = true;
-        submitButton.textContent = "PLEASE WAIT...";
-
-        message.className = "";
-        paymentMessage.className = "";
-        paymentSection.style.display = "none";
-
-        try {
-          const guestData = {
-            full_name:
-              document.getElementById("full_name").value.trim(),
-
-            email:
-              document.getElementById("email").value.trim()
-          };
-
-          const registration = await apiRequest({
-            action: "registerGuest",
-            data: guestData
-          });
-
-          currentRegistrationId =
-            registration.registration_id;
-
-          const paymentDetails = await apiRequest({
-            action: "getPaymentDetails"
-          });
-
-          const payment = paymentDetails.payment;
-
-          if (
-            !payment ||
-            !payment.bank_name ||
-            !payment.account_name ||
-            !payment.account_number ||
-            !payment.ticket_price
-          ) {
-            throw new Error(
-              "Payment details are currently unavailable."
-            );
+          if (!base64) {
+            reject(new Error("Unable to read the receipt file."));
+            return;
           }
 
-          currentTicketPrice =
-            Number(payment.ticket_price);
+          resolve(base64);
+        };
 
-          document.getElementById("bankName").textContent =
-            payment.bank_name;
+        reader.onerror = function() {
+          reject(new Error("Could not read the receipt. Please try again."));
+        };
 
-          document.getElementById("accountName").textContent =
-            payment.account_name;
+        reader.readAsDataURL(file);
+      });
+    }
 
-          document.getElementById("accountNumber").textContent =
-            payment.account_number;
+    registrationForm.addEventListener("submit", async function(event) {
+      event.preventDefault();
 
-          document.getElementById("ticketPrice").textContent =
-            "₦" + currentTicketPrice.toLocaleString("en-NG");
+      submitButton.disabled = true;
+      submitButton.textContent = "PLEASE WAIT...";
 
-          document.getElementById("registrationId").textContent =
-            currentRegistrationId;
+      message.className = "";
+      paymentMessage.className = "";
+      paymentSection.style.display = "none";
 
-          registrationForm.style.display = "none";
+      try {
+        const guestData = {
+          full_name: document.getElementById("full_name").value.trim(),
+          email: document.getElementById("email").value.trim()
+        };
 
-          showMessage(
-            message,
-            "Registration successful! Your registration ID is " +
-            currentRegistrationId +
-            ". Please complete your payment below.",
-            "success"
-          );
+        const registration = await apiRequest({
+          action: "registerGuest",
+          data: guestData
+        });
 
-          paymentSection.style.display = "block";
+        currentRegistrationId = registration.registration_id;
 
-        } catch (error) {
-          showMessage(
-            message,
-            error.message || "Registration failed. Please try again.",
-            "error"
-          );
+        const paymentDetails = await apiRequest({
+          action: "getPaymentDetails"
+        });
 
-          submitButton.disabled = false;
-          submitButton.textContent = "REGISTER NOW";
+        const payment = paymentDetails.payment;
+
+        if (
+          !payment ||
+          !payment.bank_name ||
+          !payment.account_name ||
+          !payment.account_number ||
+          !payment.ticket_price
+        ) {
+          throw new Error("Payment details are currently unavailable.");
         }
 
+        currentTicketPrice = Number(payment.ticket_price);
+
+        document.getElementById("bankName").textContent =
+          payment.bank_name;
+
+        document.getElementById("accountName").textContent =
+          payment.account_name;
+
+        document.getElementById("accountNumber").textContent =
+          payment.account_number;
+
+        document.getElementById("ticketPrice").textContent =
+          "₦" + currentTicketPrice.toLocaleString("en-NG");
+
+        document.getElementById("registrationId").textContent =
+          currentRegistrationId;
+
+        registrationForm.style.display = "none";
+
+        showMessage(
+          message,
+          "Registration successful! Your registration ID is " +
+          currentRegistrationId +
+          ". Please complete your payment below.",
+          "success"
+        );
+
+        paymentSection.style.display = "block";
+
+      } catch (error) {
+        showMessage(
+          message,
+          error.message || "Registration failed. Please try again.",
+          "error"
+        );
+
+        submitButton.disabled = false;
+        submitButton.textContent = "REGISTER NOW";
       }
-    );
+    });
 
-    paymentForm.addEventListener(
-      "submit",
-      async function(event) {
+    paymentForm.addEventListener("submit", async function(event) {
+      event.preventDefault();
 
-        event.preventDefault();
-
-        if (!currentRegistrationId || !currentTicketPrice) {
-          showMessage(
-            paymentMessage,
-            "Registration information is missing. Please contact the event organisers.",
-            "error"
-          );
-          return;
-        }
-
-        paymentButton.disabled = true;
-        paymentButton.textContent = "SUBMITTING...";
-
-        paymentMessage.className = "";
-
-        try {
-          const paymentData = {
-            registration_id: currentRegistrationId,
-            amount: currentTicketPrice,
-
-            payment_reference:
-              document.getElementById("payment_reference").value.trim(),
-
-            payment_proof:
-              document.getElementById("payment_proof").value.trim()
-          };
-
-          const result = await apiRequest({
-            action: "submitPayment",
-            data: paymentData
-          });
-
-          showMessage(
-            paymentMessage,
-            "Payment submitted successfully! Your payment is pending manual verification. Please keep your registration details safe.",
-            "success"
-          );
-
-          paymentForm.reset();
-
-          paymentButton.textContent = "PAYMENT SUBMITTED";
-
-        } catch (error) {
-          showMessage(
-            paymentMessage,
-            error.message || "Payment submission failed. Please try again.",
-            "error"
-          );
-
-          paymentButton.disabled = false;
-          paymentButton.textContent = "SUBMIT PAYMENT";
-        }
-
+      if (!currentRegistrationId || !currentTicketPrice) {
+        showMessage(
+          paymentMessage,
+          "Registration information is missing. Please contact the event organisers.",
+          "error"
+        );
+        return;
       }
-    );
+
+      paymentButton.disabled = true;
+      paymentButton.textContent = "UPLOADING RECEIPT...";
+
+      paymentMessage.className = "";
+
+      try {
+        const receiptInput = document.getElementById("receipt_file");
+        const receiptFile = receiptInput.files[0];
+
+        if (!receiptFile) {
+          throw new Error("Please select your payment receipt.");
+        }
+
+        const allowedTypes = [
+          "image/jpeg",
+          "image/png",
+          "application/pdf"
+        ];
+
+        if (!allowedTypes.includes(receiptFile.type)) {
+          throw new Error("Only JPG, PNG and PDF receipts are accepted.");
+        }
+
+        if (receiptFile.size > 3 * 1024 * 1024) {
+          throw new Error("Your receipt must not exceed 3MB.");
+        }
+
+        if (receiptFile.size === 0) {
+          throw new Error("The selected receipt file is empty.");
+        }
+
+        const receiptBase64 = await readReceipt(receiptFile);
+
+        paymentButton.textContent = "SUBMITTING PAYMENT...";
+
+        const paymentData = {
+          registration_id: currentRegistrationId,
+          amount: currentTicketPrice,
+
+          payment_reference:
+            document.getElementById("payment_reference").value.trim(),
+
+          payment_proof:
+            document.getElementById("payment_proof").value.trim(),
+
+          receipt_base64: receiptBase64,
+          receipt_file_name: receiptFile.name,
+          receipt_mime_type: receiptFile.type
+        };
+
+        await apiRequest({
+          action: "submitPayment",
+          data: paymentData
+        });
+
+        showMessage(
+          paymentMessage,
+          "Payment and receipt submitted successfully! Your payment is pending manual verification. Please keep your registration details safe.",
+          "success"
+        );
+
+        paymentForm.reset();
+        paymentButton.textContent = "PAYMENT SUBMITTED";
+
+      } catch (error) {
+        showMessage(
+          paymentMessage,
+          error.message || "Payment submission failed. Please try again.",
+          "error"
+        );
+
+        paymentButton.disabled = false;
+        paymentButton.textContent = "SUBMIT PAYMENT";
+      }
+    });
   </script>
 
 </body>
