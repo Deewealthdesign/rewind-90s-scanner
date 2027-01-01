@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -148,6 +149,27 @@
       resize: vertical;
     }
 
+    .receipt-link {
+      display: inline-block;
+      margin-top: 5px;
+      padding: 10px 14px;
+      background: #d6a84b;
+      color: #000;
+      text-decoration: none;
+      border-radius: 5px;
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    .receipt-link:hover {
+      background: #edc36d;
+    }
+
+    .no-receipt {
+      color: #aaa;
+      font-size: 13px;
+    }
+
     .empty {
       text-align: center;
       color: #aaa;
@@ -245,8 +267,50 @@
       return date.toLocaleString();
     }
 
+    function getReceiptHTML(payment) {
+      const receiptUrl = String(payment.receipt_url || "");
+
+      const fileName = String(
+        payment.receipt_file_name || "Payment receipt"
+      );
+
+      if (!receiptUrl || !payment.receipt_file_id) {
+        return '<span class="no-receipt">No receipt uploaded</span>';
+      }
+
+      // Only allow Google Drive file-view links.
+      let parsedUrl;
+
+      try {
+        parsedUrl = new URL(receiptUrl);
+      } catch (error) {
+        return '<span class="no-receipt">Receipt link unavailable</span>';
+      }
+
+      if (
+        parsedUrl.protocol !== "https:" ||
+        parsedUrl.hostname !== "drive.google.com" ||
+        !parsedUrl.pathname.startsWith("/file/d/")
+      ) {
+        return '<span class="no-receipt">Receipt link unavailable</span>';
+      }
+
+      return `
+        <a
+          class="receipt-link"
+          href="${escapeHTML(receiptUrl)}"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          VIEW RECEIPT
+        </a>
+        <p class="no-receipt">${escapeHTML(fileName)}</p>
+      `;
+    }
+
     async function loadPayments() {
       hideMessage();
+
       paymentList.innerHTML =
         '<div class="empty">Loading payment records...</div>';
 
@@ -258,7 +322,9 @@
           },
           body: JSON.stringify({
             action: "getAdminPayments",
-            token: token
+            data: {
+              token: token
+            }
           })
         });
 
@@ -349,6 +415,11 @@
               <div class="detail">
                 <small>Payment Proof</small>
                 <strong>${escapeHTML(payment.payment_proof || "Not provided")}</strong>
+              </div>
+
+              <div class="detail">
+                <small>Uploaded Receipt</small>
+                ${getReceiptHTML(payment)}
               </div>
 
               <div class="detail">
